@@ -60,7 +60,6 @@
     <string name="launches_details">Détails</string>
     <string name="launches_fresh">Données : The Space Devs · mises à jour à %1$s</string>
     <string name="launches_stale">Données du %1$s</string>
-    <string name="launches_refresh">Actualiser</string>
 
     <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs. Calculs : Astronomy Engine (MIT).</string>
 </resources>

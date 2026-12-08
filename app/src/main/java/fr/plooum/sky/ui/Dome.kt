@@ -204,7 +204,6 @@ private fun Bubble(hit: Hit, selection: Selection, zone: ZoneId, widthPx: Float,
         shadowElevation = 8.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, Line),
         modifier = Modifier
-            .widthIn(min = 170.dp, max = 260.dp)
             .layout { measurable, constraints ->
                 val p = measurable.measure(Constraints(maxWidth = (widthPx * 0.8f).roundToInt().coerceAtLeast(1)))
                 layout(constraints.maxWidth, constraints.maxHeight) {
@@ -214,7 +213,8 @@ private fun Bubble(hit: Hit, selection: Selection, zone: ZoneId, widthPx: Float,
                     val x = (cx - p.width / 2f).coerceIn(0f, max(0f, widthPx - p.width))
                     p.place(x.roundToInt(), y.roundToInt().coerceAtLeast(0))
                 }
-            },
+            }
+            .widthIn(min = 170.dp, max = 260.dp),
     ) {
         Box {
             Column(Modifier.padding(start = 12.dp, top = 8.dp, end = 32.dp, bottom = 8.dp)) {

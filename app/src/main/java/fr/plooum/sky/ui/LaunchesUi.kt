@@ -213,8 +213,8 @@ private fun NextLaunch(l: Launch, now: Long, zone: ZoneId) {
             }
             if (l.webcast != null || l.url != null) {
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    l.webcast?.let { w -> OutlinedButton(onClick = { uri.openUri(w) }) { Text(stringResource(R.string.launches_watch)) } }
-                    l.url?.let { u -> OutlinedButton(onClick = { uri.openUri(u) }) { Text(stringResource(R.string.launches_details)) } }
+                    l.webcast?.let { w -> OutlinedButton(onClick = { runCatching { uri.openUri(w) } }) { Text(stringResource(R.string.launches_watch)) } }
+                    l.url?.let { u -> OutlinedButton(onClick = { runCatching { uri.openUri(u) } }) { Text(stringResource(R.string.launches_details)) } }
                 }
             }
             l.mission.description?.let {
