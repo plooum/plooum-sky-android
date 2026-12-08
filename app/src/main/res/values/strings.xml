@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Plooum Sky</string>
+    <string name="title_sky">Ciel</string>
+
+    <!-- Position -->
+    <string name="position_unset">Position du ciel non réglée.</string>
+    <string name="position_use_mine">Utiliser ma position</string>
+    <string name="position_edit">Saisir la position</string>
+    <string name="position_latitude">Latitude</string>
+    <string name="position_longitude">Longitude</string>
+    <string name="position_save">Enregistrer</string>
+    <string name="position_cancel">Annuler</string>
+    <string name="position_invalid">Position invalide</string>
+    <string name="position_hint">Degrés décimaux, nord et est positifs (ex. 48,85 et 2,35).</string>
+    <string name="position_searching">Recherche de votre position…</string>
+    <string name="position_denied">Position refusée.</string>
+    <string name="position_not_found">Position introuvable.</string>
+    <string name="position_unavailable">La géolocalisation n\'est pas disponible sur cet appareil.</string>
+    <string name="position_note">La position reste sur ce téléphone, arrondie à 2 décimales (environ 1 km).</string>
+
+    <!-- Dome -->
+    <string name="dome_description">Carte du ciel au-dessus de vous</string>
+    <string name="dome_now">Maintenant</string>
+    <string name="dome_constellations">Constellations</string>
+    <string name="dome_hint">Glisser de côté pour changer l\'heure, toucher un astre pour le détail.</string>
+    <string name="bubble_close">Fermer</string>
+    <string name="bubble_height_direction">Hauteur %1$d° · Direction %2$s</string>
+    <string name="bubble_rise_set">Lever %1$s · Coucher %2$s</string>
+
+    <!-- Tonight -->
+    <string name="tonight_title">Ce soir</string>
+    <string name="tonight_no_dark_night">Pas de nuit noire ce soir.</string>
+    <string name="tonight_sunset">Coucher du Soleil</string>
+    <string name="tonight_dark_night">Nuit noire</string>
+    <string name="tonight_sunrise">Lever du Soleil</string>
+    <string name="tonight_moon">Lune</string>
+    <string name="tonight_moon_lit">%1$d %% éclairée</string>
+    <string name="tonight_moon_all_night">Dans le ciel toute la nuit</string>
+    <string name="tonight_moon_absent">Absente cette nuit</string>
+    <string name="tonight_planets">Planètes visibles</string>
+    <string name="tonight_no_planet">Aucune planète visible ce soir.</string>
+    <string name="computing">Calcul en cours…</string>
+
+    <!-- Events -->
+    <string name="events_title">Prochains événements</string>
+    <string name="events_none">Aucun événement dans les 400 prochains jours.</string>
+    <string name="events_more">Voir plus</string>
+
+    <!-- Launches -->
+    <string name="launches_title">Lancements</string>
+    <string name="launches_all">Tous</string>
+    <string name="launches_europe">Europe</string>
+    <string name="launches_loading">Chargement des lancements…</string>
+    <string name="launches_unavailable">Lancements indisponibles.</string>
+    <string name="launches_none">Aucun lancement prévu pour l\'instant.</string>
+    <string name="launches_none_europe">Aucun lancement européen prévu pour l\'instant.</string>
+    <string name="launches_recent">Dernières 24 h</string>
+    <string name="launches_watch">Regarder</string>
+    <string name="launches_details">Détails</string>
+    <string name="launches_fresh">Données : The Space Devs · mises à jour à %1$s</string>
+    <string name="launches_stale">Données du %1$s</string>
+    <string name="launches_refresh">Actualiser</string>
+
+    <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs. Calculs : Astronomy Engine (MIT).</string>
+</resources>
