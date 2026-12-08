@@ -1,0 +1,24 @@
+Plooum Sky for Android
+Copyright (c) 2026 plooum. Licensed under the MIT License (see LICENSE).
+
+This app is a port of the "Ciel" page of the Plooum website (SiteWeb repository): the astronomy code
+(app/src/main/java/fr/plooum/sky/astro) is adapted from frontend/js/sky-astro.js and frontend/js/views/sky.js,
+itself ported from HA-Plooum-Cards (src/cards/sky); the launches code from frontend/js/sky-launches.js and
+backend/plooum/sky.py. No code is shared between the repositories.
+
+Third-party material
+--------------------
+
+* Astronomy Engine (Kotlin), https://github.com/cosinekitty/astronomy, version 2.1.19, used as a library.
+  MIT License, Copyright (c) 2019-2023 Don Cross.
+
+* d3-celestial data, https://github.com/ofrohn/d3-celestial (data/stars.6.json, data/constellations.lines.json,
+  data/constellations.json), converted into app/src/main/assets/sky/sky-data.json by scripts/convert-sky-data.mjs.
+  BSD-3-Clause License, Copyright (c) 2015 Olaf Frohn. Full text in app/src/main/assets/LICENSES.
+
+* Meteor shower table (peak solar longitude, ZHR): International Meteor Organization (IMO), Working List of
+  Meteor Showers.
+
+* Launch data is fetched at run time from Launch Library 2 by The Space Devs (https://thespacedevs.com).
+  The test fixture app/src/test/resources/ll2_upcoming.json is a Launch Library 2 response copied from the
+  SiteWeb repository (backend/tests/fixtures/ll2_upcoming.json).
