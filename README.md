@@ -16,9 +16,9 @@ straight from [Launch Library 2](https://thespacedevs.com) (The Space Devs). The
   « Ciel profond » (toggle) adds the Milky Way and 65 galaxies, clusters and nebulae, which fade in during the
   nautical twilight; tap one for its name, altitude, direction, kind and magnitude.
 - **Vue 360°**: the sky around you in perspective, the ground below the horizon (stereographic projection around the
-  direction looked at). Drag to look around, pinch to zoom, tap a body for its name; a slider moves the time like
-  the dome. « Boussole » aims the view with the phone's orientation sensors (rotation vector, true north from the
-  magnetic declination): hold the phone up like a window on the sky.
+  direction looked at). « Boussole », on when the view opens, aims it with the phone's orientation sensors (rotation
+  vector, true north from the magnetic declination): hold the phone up like a window on the sky. Turn it off to drag
+  the view around. Pinch to zoom, tap a body for its name; a slider moves the time like the dome.
 - **Ce soir**: sunset, dark night (Sun under -18°), sunrise, the Moon (phase, illuminated part, rise and set) and the
   planets visible tonight with their time range and best direction.
 - **Prochains événements** (400 days): solar and lunar eclipses visible from your place, close planet conjunctions,

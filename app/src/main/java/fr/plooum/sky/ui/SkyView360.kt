@@ -1,6 +1,6 @@
 // The 360° view of the Ciel screen: the observer stands at the centre and sees the sky around them in perspective,
-// the ground below the horizon. Drag to look around, pinch to zoom, tap a body for its name; "Boussole" aims the view
-// with the phone's orientation (hold it up like a window on the sky). The time is the dome's: the slider moves the
+// the ground below the horizon. "Boussole", on at first, aims the view with the phone's orientation (hold it up like a
+// window on the sky); off, drag to look around. Pinch to zoom, tap a body for its name. The time is the dome's: the slider moves the
 // same offset. Ported from frontend/js/sky-immersive.js of the Plooum website, from a 2D canvas to Compose.
 package fr.plooum.sky.ui
 
@@ -264,7 +264,8 @@ fun SkyView360(
 
     // Facing the equator at first: where the planets and the Moon pass. The horizon a little below the middle.
     val look = rememberSaveable(saver = Look.Saver) { Look(if (sky.lat < 0) 0.0 else 180.0, 15.0, FOV_START) }
-    var compass by rememberSaveable { mutableStateOf(false) }
+    // The compass is on from the start when the phone has the sensors; turning it off frees the view to be dragged.
+    var compass by rememberSaveable { mutableStateOf(orientation.available) }
     var message by remember { mutableIntStateOf(0) }       // string resource, 0 for none
     var tip by remember { mutableStateOf<String?>(null) }
     val currentSky by rememberUpdatedState(sky)
