@@ -108,3 +108,9 @@ Weather
 
 Weather data by Open-Meteo (https://open-meteo.com), fetched at run time. Creative Commons Attribution 4.0
 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
+
+Aurora alerts
+-------------
+
+Planetary Kp index forecast from the NOAA Space Weather Prediction Center (https://www.swpc.noaa.gov), fetched at
+run time; public domain (work of the U.S. Government).

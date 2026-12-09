@@ -41,13 +41,14 @@
     <string name="weather_hazy">Ciel voilé</string>
     <string name="weather_cloudy">Ciel couvert</string>
     <string name="weather_all_clear">Ciel dégagé toute la nuit</string>
-    <string name="weather_clear_from">Ciel dégagé de %1$d h à %2$d h</string>
+    <string name="weather_clear_from">Ciel dégagé de %1$d\u00A0h à %2$d\u00A0h</string>
     <string name="weather_all_cloudy">Couvert toute la nuit</string>
     <string name="weather_all_hazy">Voilé toute la nuit</string>
-    <string name="weather_breaks">Éclaircies de %1$d h à %2$d h</string>
-    <string name="weather_hour">%1$d h</string>
+    <string name="weather_breaks">Éclaircies de %1$d\u00A0h à %2$d\u00A0h</string>
+    <string name="weather_hour">%1$d\u00A0h</string>
     <string name="weather_band">Couverture nuageuse du coucher au lever du Soleil</string>
     <string name="weather_credit">Météo : Open-Meteo</string>
+    <string name="aurora_alert">Aurores possibles\u00A0: Kp\u00A0%1$s prévu vers %2$d\u00A0h</string>
     <string name="view360_description">Vue du ciel à 360°</string>
     <string name="view360_close">Fermer la vue 360°</string>
     <string name="view360_head">Regard vers %1$s (%2$d°) · hauteur %3$d°</string>
@@ -95,5 +96,5 @@
     <string name="launches_fresh">Données : The Space Devs · mises à jour à %1$s</string>
     <string name="launches_stale">Données du %1$s</string>
 
-    <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs, CelesTrak, Open-Meteo (CC BY 4.0), Natural Earth via world-atlas (ISC). Calculs : Astronomy Engine (MIT), satellite.js (MIT).</string>
+    <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs, CelesTrak, Open-Meteo (CC BY 4.0), NOAA SWPC, Natural Earth via world-atlas (ISC). Calculs : Astronomy Engine (MIT), satellite.js (MIT).</string>
 </resources>

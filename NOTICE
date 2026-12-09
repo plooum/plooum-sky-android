@@ -5,7 +5,8 @@ This app is a port of the "Ciel" page of the Plooum website (SiteWeb repository)
 (app/src/main/java/fr/plooum/sky/astro) is adapted from frontend/js/sky-astro.js and frontend/js/views/sky.js,
 itself ported from HA-Plooum-Cards (src/cards/sky); the launches code from frontend/js/sky-launches.js and
 backend/plooum/sky.py; the satellite passes from frontend/js/sky-passes.js and backend/plooum/sky_orbits.py; the observing weather from
-frontend/js/sky-weather.js and backend/plooum/sky_weather.py. No code is shared between the repositories.
+frontend/js/sky-weather.js and backend/plooum/sky_weather.py; the aurora alerts from backend/plooum/sky_aurora.py
+and frontend/js/views/sky.js. No code is shared between the repositories.
 
 Third-party material
 --------------------
@@ -42,6 +43,11 @@ Third-party material
   under CC BY 4.0. The test fixture app/src/test/resources/weather/open_meteo.json is an Open-Meteo response
   copied from the SiteWeb repository (backend/tests/fixtures/open_meteo.json); the expected night bands and
   verdicts in app/src/test/resources/weather/cases.json were computed with frontend/js/sky-weather.js.
+
+* The planetary Kp index forecast is fetched at run time from NOAA Space Weather Prediction Center
+  (https://www.swpc.noaa.gov), a work of the U.S. Government in the public domain. The test fixture
+  app/src/test/resources/aurora/noaa_kp.json is a NOAA response copied from the SiteWeb repository
+  (backend/tests/fixtures/noaa_kp.json).
 
 * Launch data is fetched at run time from Launch Library 2 by The Space Devs (https://thespacedevs.com).
   The test fixture app/src/test/resources/ll2_upcoming.json is a Launch Library 2 response copied from the

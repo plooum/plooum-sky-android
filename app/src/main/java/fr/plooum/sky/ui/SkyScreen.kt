@@ -81,6 +81,7 @@ fun SkyScreen(vm: SkyViewModel) {
     val milkyWay by vm.milkyWay.collectAsStateWithLifecycle()
     val passes by vm.passes.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
+    val aurora by vm.aurora.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val tonight by vm.tonight.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
@@ -202,7 +203,7 @@ fun SkyScreen(vm: SkyViewModel) {
                     }
                 }
             }
-            item(key = "tonight") { TonightPanel(tonight, tonightPasses(passes, tonight), weather, zone) }
+            item(key = "tonight") { TonightPanel(tonight, tonightPasses(passes, tonight), weather, aurora, zone) }
             item(key = "passes") {
                 PassesSection(
                     state = passes,

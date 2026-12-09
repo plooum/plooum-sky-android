@@ -26,7 +26,10 @@ import fr.plooum.sky.astro.Tonight
 import fr.plooum.sky.astro.bodyInfo
 import fr.plooum.sky.astro.eventsBetween
 import fr.plooum.sky.astro.tonight
+import fr.plooum.sky.data.AuroraAlert
+import fr.plooum.sky.data.KpRepository
 import fr.plooum.sky.data.LaunchFilter
+import fr.plooum.sky.data.auroraAlert
 import fr.plooum.sky.data.OrbitCache
 import fr.plooum.sky.data.OrbitRepository
 import fr.plooum.sky.data.WeatherHour
@@ -149,6 +152,14 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
         if (c == null || p == null) null else c.hoursFor(p).ifEmpty { null }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val kpRepo = KpRepository(File(app.filesDir, "kp.json"))
+
+    /** The aurora alert for the latitude shown, null when none. */
+    val aurora: StateFlow<AuroraAlert?> = combine(kpRepo.cache, shown, _now) { c, s, now ->
+        val p = s?.position
+        if (c == null || p == null) null else auroraAlert(c.kps, Instant.ofEpochMilli(now), p.latitude)
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** The phone's position is asked once per launch, not again when the screen is recreated. */
     var launchLocateDone = false
 
@@ -169,6 +180,11 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             orbits.load()
             orbits.refresh()
+        }
+        // The Kp forecast is fetched again every 3 hours while the app is open.
+        viewModelScope.launch {
+            kpRepo.load()
+            _now.map { it / 60_000 }.distinctUntilChanged().collectLatest { kpRepo.refresh() }
         }
         // The weather follows the position, and is fetched again each hour while the app is open.
         viewModelScope.launch {

@@ -2,6 +2,7 @@
 // frontend/js/views/sky.js (Plooum website).
 package fr.plooum.sky.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,12 +27,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.plooum.sky.R
+import fr.plooum.sky.data.AuroraAlert
 import fr.plooum.sky.data.WeatherHour
+import fr.plooum.sky.data.auroraHour
+import fr.plooum.sky.data.kpText
 import fr.plooum.sky.astro.EventType
 import fr.plooum.sky.astro.SatPass
 import fr.plooum.sky.astro.SkyEvent
 import fr.plooum.sky.astro.direction
 import fr.plooum.sky.astro.Tonight
+import fr.plooum.sky.ui.theme.Accent
+import fr.plooum.sky.ui.theme.AccentSoft
 import fr.plooum.sky.ui.theme.Muted
 import fr.plooum.sky.ui.theme.TextMain
 import java.time.Instant
@@ -102,13 +108,30 @@ private fun SubTitle(text: String) {
     )
 }
 
+/** The highlighted aurora line: the Kp of the alert and the middle of its 3-hour block. */
 @Composable
-fun TonightPanel(t: Tonight?, passes: List<SatPass>, weather: List<WeatherHour>?, zone: ZoneId) {
+private fun AuroraLine(a: AuroraAlert, zone: ZoneId) {
+    Text(
+        "🌌 " + stringResource(R.string.aurora_alert, kpText(a.kp), auroraHour(a, zone)),
+        color = Accent,
+        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier
+            .padding(top = 4.dp, bottom = 8.dp)
+            .fillMaxWidth()
+            .background(AccentSoft, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+fun TonightPanel(t: Tonight?, passes: List<SatPass>, weather: List<WeatherHour>?, aurora: AuroraAlert?, zone: ZoneId) {
     Section(stringResource(R.string.tonight_title)) {
         when {
             t == null -> Note(stringResource(R.string.computing))
             t.polar -> Note(stringResource(R.string.tonight_no_dark_night))
             else -> {
+                aurora?.let { AuroraLine(it, zone) }
                 InfoRow(stringResource(R.string.tonight_sunset), hhmm(t.sunset, zone))
                 if (t.darkStart != null && t.darkEnd != null) {
                     InfoRow(stringResource(R.string.tonight_dark_night), "${hhmm(t.darkStart, zone)} – ${hhmm(t.darkEnd, zone)}")
