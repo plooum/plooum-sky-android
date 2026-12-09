@@ -56,7 +56,7 @@ fun Note(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, strong: Boolean = true) {
+private fun InfoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
         Text(label, color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
@@ -64,10 +64,26 @@ private fun InfoRow(label: String, value: String, strong: Boolean = true) {
             value,
             color = TextMain,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.4f, fill = false),
         )
+    }
+}
+
+/**
+ * A visible planet: its window on the first line, where and when it stands highest on the second. On one
+ * line the text wrapped anywhere on a phone, often leaving the time alone on its own line.
+ */
+@Composable
+private fun PlanetRow(name: String, window: String, best: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+        Text(name, color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(window, color = TextMain, style = MaterialTheme.typography.bodyMedium)
+            Text(best, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
@@ -111,10 +127,10 @@ fun TonightPanel(t: Tonight?, zone: ZoneId) {
                     Note(stringResource(R.string.tonight_no_planet))
                 } else {
                     for (p in t.planets) {
-                        InfoRow(
+                        PlanetRow(
                             p.name,
-                            "${hhmm(p.from, zone)} – ${hhmm(p.to, zone)} · ${p.dir}, ${p.bestAlt.roundToInt()}° vers ${hhmm(p.bestDate, zone)}",
-                            strong = false,
+                            "${hhmm(p.from, zone)} – ${hhmm(p.to, zone)}",
+                            "${p.dir}, ${p.bestAlt.roundToInt()}° vers ${hhmm(p.bestDate, zone)}",
                         )
                     }
                 }

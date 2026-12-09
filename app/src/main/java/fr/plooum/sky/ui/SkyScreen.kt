@@ -145,7 +145,7 @@ fun SkyScreen(vm: SkyViewModel) {
                                 onSelect = vm::select,
                                 onDoubleTap = vm::backToNow,
                             )
-                            TimeInfo(shown, zone)
+                            TimeInfo(shown, now, zone)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.Center,
@@ -241,8 +241,9 @@ private fun Header(position: Position?, locate: LocateState, askLocation: () -> 
 }
 
 @Composable
-private fun TimeInfo(shown: Long, zone: java.time.ZoneId) {
-    val nowMs = System.currentTimeMillis()
+private fun TimeInfo(shown: Long, nowMs: Long, zone: java.time.ZoneId) {
+    // nowMs is the screen clock the dome is drawn from (ticked each minute), not the wall clock: compared
+    // with the wall clock, "now" on the dome would read as "-0 h 01" for the second half of each minute.
     val diff = ((shown - nowMs) / 60_000.0).roundToLong()
     val shownI = Instant.ofEpochMilli(shown)
     Row(
