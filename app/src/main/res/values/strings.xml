@@ -4,20 +4,20 @@
     <string name="title_sky">Ciel</string>
 
     <!-- Position -->
-    <string name="position_unset">Position du ciel non réglée.</string>
     <string name="position_use_mine">Utiliser ma position</string>
-    <string name="position_edit">Saisir la position</string>
-    <string name="position_latitude">Latitude</string>
-    <string name="position_longitude">Longitude</string>
+    <string name="position_choose">Choisir sur la carte</string>
+    <string name="position_device">Position de l\'appareil</string>
+    <string name="position_chosen">Position choisie</string>
+    <string name="position_default">Paris (par défaut)</string>
     <string name="position_save">Enregistrer</string>
     <string name="position_cancel">Annuler</string>
-    <string name="position_invalid">Position invalide</string>
-    <string name="position_hint">Degrés décimaux, nord et est positifs (ex. 48,85 et 2,35).</string>
     <string name="position_searching">Recherche de votre position…</string>
     <string name="position_denied">Position refusée.</string>
     <string name="position_not_found">Position introuvable.</string>
     <string name="position_unavailable">La géolocalisation n\'est pas disponible sur cet appareil.</string>
     <string name="position_note">La position reste sur ce téléphone, arrondie à 2 décimales (environ 1 km).</string>
+    <string name="map_title">Choisir sur la carte</string>
+    <string name="map_hint">Touchez la carte pour placer le repère. Pincez, touchez deux fois ou utilisez + et − pour zoomer.</string>
 
     <!-- Dome -->
     <string name="dome_description">Carte du ciel au-dessus de vous</string>
@@ -61,5 +61,5 @@
     <string name="launches_fresh">Données : The Space Devs · mises à jour à %1$s</string>
     <string name="launches_stale">Données du %1$s</string>
 
-    <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs. Calculs : Astronomy Engine (MIT).</string>
+    <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs, Natural Earth via world-atlas (ISC). Calculs : Astronomy Engine (MIT).</string>
 </resources>

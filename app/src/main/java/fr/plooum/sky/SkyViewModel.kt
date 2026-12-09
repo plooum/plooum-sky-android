@@ -21,6 +21,8 @@ import fr.plooum.sky.data.LaunchFilter
 import fr.plooum.sky.data.Position
 import fr.plooum.sky.data.Prefs
 import fr.plooum.sky.data.Settings
+import fr.plooum.sky.data.ShownPosition
+import fr.plooum.sky.data.shownPosition
 import fr.plooum.sky.launches.Launches
 import fr.plooum.sky.location.LocateResult
 import fr.plooum.sky.location.Locator
@@ -89,6 +91,17 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
     private val _locate = MutableStateFlow(LocateState.Idle)
     val locate: StateFlow<LocateState> = _locate.asStateFlow()
 
+    /** The phone's position once found during this run; not kept between launches. */
+    private val device = MutableStateFlow<Position?>(null)
+
+    /** The position the sky is shown for (null until the settings are read). */
+    val shown: StateFlow<ShownPosition?> = combine(settings, device) { s, d ->
+        s?.let { shownPosition(it.source, d, it.chosen) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The phone's position is asked once per launch, not again when the screen is recreated. */
+    var launchLocateDone = false
+
     init {
         viewModelScope.launch {
             _skyData.value = withContext(Dispatchers.IO) {
@@ -98,7 +111,7 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { Launches.repository(app).load() }
         // Tonight and the events follow the position and the minute.
         viewModelScope.launch {
-            val position = settings.map { it?.position }.distinctUntilChanged()
+            val position = shown.map { it?.position }.distinctUntilChanged()
             val minute = _now.map { it / 60_000 }.distinctUntilChanged()
             combine(position, minute) { p, _ -> p }.collect { p -> recompute(p) }
         }
@@ -169,7 +182,7 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
     /** Rise and set of the selected body for the local day shown, recomputed when that day changes. */
     private fun refreshSelection() {
         val s = selection ?: return
-        val p = settings.value?.position ?: return
+        val p = shown.value?.position ?: return
         val shown = Instant.ofEpochMilli(shownAt())
         val day = shown.atZone(zone).toLocalDate().toString()
         if (s.day == day) return
@@ -181,18 +194,31 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLaunchFilter(f: LaunchFilter) = viewModelScope.launch { prefs.setLaunchFilter(f) }
 
-    fun setPosition(p: Position) = viewModelScope.launch {
+    private fun positionChanged() {
         selection = null
         shownEvents = EVENTS_PAGE
-        prefs.setPosition(p)
     }
 
-    /** Asks the phone for its position (the permission was granted) and keeps it. */
+    /** Keeps the position chosen on the map and shows the sky from there. */
+    fun choosePosition(p: Position) = viewModelScope.launch {
+        positionChanged()
+        _locate.value = LocateState.Idle
+        prefs.choose(p)
+    }
+
+    /** Selects the phone's position, before asking for it (the chosen one is shown until it is found). */
+    fun useDevice() = viewModelScope.launch {
+        positionChanged()
+        prefs.useDevice()
+    }
+
+    /** Asks the phone for its position (the permission was granted). */
     fun locate() = viewModelScope.launch {
         _locate.value = LocateState.Searching
         _locate.value = when (val r = Locator.locate(getApplication())) {
             is LocateResult.Found -> {
-                setPosition(r.position)
+                if (r.position != device.value) positionChanged()
+                device.value = r.position
                 LocateState.Idle
             }
             LocateResult.Denied -> LocateState.Denied

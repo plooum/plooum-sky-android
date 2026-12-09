@@ -16,6 +16,11 @@ Third-party material
   data/constellations.json), converted into app/src/main/assets/sky/sky-data.json by scripts/convert-sky-data.mjs.
   BSD-3-Clause License, Copyright (c) 2015 Olaf Frohn. Full text in app/src/main/assets/LICENSES.
 
+* World map: world-atlas 2.0.2, https://github.com/topojson/world-atlas (countries-50m.json), made from
+  Natural Earth (public domain), converted into app/src/main/assets/world/world-map.bin by
+  scripts/convert-world-map.mjs. ISC License, Copyright (c) 2013-2019 Michael Bostock. Full text in
+  app/src/main/assets/LICENSES.
+
 * Meteor shower table (peak solar longitude, ZHR): International Meteor Organization (IMO), Working List of
   Meteor Showers.
 

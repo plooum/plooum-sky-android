@@ -1,5 +1,6 @@
 // User settings kept on the phone (DataStore): the website kept them in localStorage
-// (plooum-sky-constellations, plooum-sky-launch-filter, plooum-sky-position).
+// (plooum-sky-constellations, plooum-sky-launch-filter, plooum-sky-position). The phone's own position is not kept:
+// it is asked again at each launch.
 package fr.plooum.sky.data
 
 import android.content.Context
@@ -29,15 +30,36 @@ data class Position(val latitude: Double, val longitude: Double) {
                 null
             }
 
-        /** Reads a coordinate typed by the user ("48,85" or "48.85"). */
-        fun parse(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
+        /** The sky shown when no other position is known. */
+        val PARIS = Position(48.85, 2.35)
     }
+}
+
+/** Where the sky is seen from: the phone's position, or the one chosen on the map. */
+enum class PositionSource { Device, Chosen }
+
+/** What the shown position is: the phone's, the one chosen on the map, or Paris by default. */
+enum class PositionKind { Device, Chosen, Default }
+
+data class ShownPosition(val position: Position, val kind: PositionKind)
+
+/**
+ * The position the sky is shown for. With the phone's position selected: the phone's once found, else the position
+ * chosen on the map, else Paris. With the chosen position selected: that one, else Paris.
+ */
+fun shownPosition(source: PositionSource, device: Position?, chosen: Position?): ShownPosition = when {
+    source == PositionSource.Device && device != null -> ShownPosition(device, PositionKind.Device)
+    chosen != null -> ShownPosition(chosen, PositionKind.Chosen)
+    else -> ShownPosition(Position.PARIS, PositionKind.Default)
 }
 
 enum class LaunchFilter { All, Europe }
 
 data class Settings(
-    val position: Position?,
+    /** The position chosen on the map, kept until another one is chosen. */
+    val chosen: Position?,
+    /** Selected by "Utiliser ma position" (the default) or by choosing on the map. */
+    val source: PositionSource,
     val constellations: Boolean,
     val launchFilter: LaunchFilter,
 )
@@ -46,6 +68,7 @@ class Prefs(private val context: Context) {
     private object Keys {
         val LAT = doublePreferencesKey("latitude")
         val LON = doublePreferencesKey("longitude")
+        val SOURCE = stringPreferencesKey("position_source")
         val CONSTELLATIONS = booleanPreferencesKey("constellations")
         val FILTER = stringPreferencesKey("launch_filter")
     }
@@ -54,22 +77,25 @@ class Prefs(private val context: Context) {
         val lat = p[Keys.LAT]
         val lon = p[Keys.LON]
         Settings(
-            position = if (lat != null && lon != null) Position.of(lat, lon) else null,
+            chosen = if (lat != null && lon != null) Position.of(lat, lon) else null,
+            source = if (p[Keys.SOURCE] == "chosen") PositionSource.Chosen else PositionSource.Device,
             constellations = p[Keys.CONSTELLATIONS] ?: true,
             launchFilter = if (p[Keys.FILTER] == "europe") LaunchFilter.Europe else LaunchFilter.All,
         )
     }
 
-    suspend fun setPosition(pos: Position?) {
+    /** Keeps the position chosen on the map and selects it. */
+    suspend fun choose(pos: Position) {
         context.dataStore.edit {
-            if (pos == null) {
-                it.remove(Keys.LAT)
-                it.remove(Keys.LON)
-            } else {
-                it[Keys.LAT] = pos.latitude
-                it[Keys.LON] = pos.longitude
-            }
+            it[Keys.LAT] = pos.latitude
+            it[Keys.LON] = pos.longitude
+            it[Keys.SOURCE] = "chosen"
         }
+    }
+
+    /** Selects the phone's position; the chosen one is kept for when the phone's cannot be found. */
+    suspend fun useDevice() {
+        context.dataStore.edit { it[Keys.SOURCE] = "device" }
     }
 
     suspend fun setConstellations(on: Boolean) {

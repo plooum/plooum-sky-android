@@ -1,9 +1,11 @@
 // The Ciel screen: one scrolling column on phones (dome, Ce soir, events, launches), like the website's page on a
-// small screen (frontend/js/views/sky.js). Without a position, only the launches are shown.
+// small screen (frontend/js/views/sky.js). The sky is shown for the phone's position, the one chosen on the world map,
+// or Paris by default.
 package fr.plooum.sky.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,12 +23,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,15 +38,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -56,6 +61,9 @@ import fr.plooum.sky.R
 import fr.plooum.sky.SkyViewModel
 import fr.plooum.sky.astro.skyAt
 import fr.plooum.sky.data.Position
+import fr.plooum.sky.data.PositionKind
+import fr.plooum.sky.data.PositionSource
+import fr.plooum.sky.data.ShownPosition
 import fr.plooum.sky.ui.theme.Accent
 import fr.plooum.sky.ui.theme.Muted
 import fr.plooum.sky.ui.theme.TextMain
@@ -73,6 +81,7 @@ fun SkyScreen(vm: SkyViewModel) {
     val events by vm.events.collectAsStateWithLifecycle()
     val launches by vm.launches.collectAsStateWithLifecycle()
     val locate by vm.locate.collectAsStateWithLifecycle()
+    val shownPosition by vm.shown.collectAsStateWithLifecycle()
     val zone = vm.zone
     val listState = rememberLazyListState()
 
@@ -96,17 +105,31 @@ fun SkyScreen(vm: SkyViewModel) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.locate() else vm.locationDenied()
     }
-    val askLocation: () -> Unit = {
+    val locateDevice: () -> Unit = {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             vm.locate()
         } else {
             permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
     }
-    var editing by rememberSaveable { mutableStateOf(false) }
+    val useDevice: () -> Unit = {
+        vm.useDevice()
+        locateDevice()
+    }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+
+    // At launch, with the phone's position selected, it is asked for (Paris or the chosen position show meanwhile).
+    val source = settings?.source
+    LaunchedEffect(source != null) {
+        if (source != null && !vm.launchLocateDone) {
+            vm.launchLocateDone = true
+            if (source == PositionSource.Device) locateDevice()
+        }
+    }
 
     val s = settings ?: return     // DataStore not read yet: a blank frame
-    val position = s.position
+    val here = shownPosition ?: return
+    val position = here.position
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -116,71 +139,62 @@ fun SkyScreen(vm: SkyViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "header") {
-                Header(position, locate, askLocation, onEdit = { editing = true })
+                Header(here, s.source, locate, useDevice, onChoose = { choosing = true })
             }
-            if (position == null) {
-                item(key = "unset") {
-                    Section(stringResource(R.string.title_sky)) {
-                        Note(stringResource(R.string.position_unset))
-                        Note(stringResource(R.string.position_note))
+            item(key = "dome") {
+                val d = data
+                if (d != null) {
+                    val shown = vm.shownAt(now)
+                    val sky = remember(shown, position, s.constellations, d) {
+                        skyAt(Instant.ofEpochMilli(shown), position.latitude, position.longitude, d, s.constellations)
                     }
-                }
-            } else {
-                item(key = "dome") {
-                    val d = data
-                    if (d != null) {
-                        val shown = vm.shownAt(now)
-                        val sky = remember(shown, position, s.constellations, d) {
-                            skyAt(Instant.ofEpochMilli(shown), position.latitude, position.longitude, d, s.constellations)
-                        }
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Dome(
-                                sky = sky,
-                                data = d,
-                                constellations = s.constellations,
-                                offset = vm.offset,
-                                selection = vm.selection,
-                                zone = zone,
-                                onOffset = vm::moveTime,
-                                onSelect = vm::select,
-                                onDoubleTap = vm::backToNow,
-                            )
-                            TimeInfo(shown, now, zone)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                OutlinedButton(onClick = vm::backToNow, modifier = Modifier.align(Alignment.CenterVertically)) {
-                                    Text(stringResource(R.string.dome_now))
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked = s.constellations, onCheckedChange = { vm.setConstellations(it) })
-                                    Text(stringResource(R.string.dome_constellations), color = TextMain)
-                                }
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Dome(
+                            sky = sky,
+                            data = d,
+                            constellations = s.constellations,
+                            offset = vm.offset,
+                            selection = vm.selection,
+                            zone = zone,
+                            onOffset = vm::moveTime,
+                            onSelect = vm::select,
+                            onDoubleTap = vm::backToNow,
+                        )
+                        TimeInfo(shown, now, zone)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedButton(onClick = vm::backToNow, modifier = Modifier.align(Alignment.CenterVertically)) {
+                                Text(stringResource(R.string.dome_now))
                             }
-                            Text(
-                                stringResource(R.string.dome_hint),
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = s.constellations, onCheckedChange = { vm.setConstellations(it) })
+                                Text(stringResource(R.string.dome_constellations), color = TextMain)
+                            }
                         }
+                        Text(
+                            stringResource(R.string.dome_hint),
+                            color = Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                 }
-                item(key = "tonight") { TonightPanel(tonight, zone) }
-                item(key = "events-title") {
-                    Section(stringResource(R.string.events_title)) {
-                        val list = events
-                        when {
-                            list == null -> Note(stringResource(R.string.computing))
-                            list.isEmpty() -> Note(stringResource(R.string.events_none))
-                            else -> {
-                                val nowI = Instant.ofEpochMilli(now)
-                                list.take(vm.shownEvents).forEach { e -> EventRow(e, nowI, zone) { vm.showEvent(e) } }
-                                if (list.size > vm.shownEvents) {
-                                    TextButton(onClick = vm::moreEvents) { Text(stringResource(R.string.events_more)) }
-                                }
+            }
+            item(key = "tonight") { TonightPanel(tonight, zone) }
+            item(key = "events-title") {
+                Section(stringResource(R.string.events_title)) {
+                    val list = events
+                    when {
+                        list == null -> Note(stringResource(R.string.computing))
+                        list.isEmpty() -> Note(stringResource(R.string.events_none))
+                        else -> {
+                            val nowI = Instant.ofEpochMilli(now)
+                            list.take(vm.shownEvents).forEach { e -> EventRow(e, nowI, zone) { vm.showEvent(e) } }
+                            if (list.size > vm.shownEvents) {
+                                TextButton(onClick = vm::moreEvents) { Text(stringResource(R.string.events_more)) }
                             }
                         }
                     }
@@ -200,34 +214,34 @@ fun SkyScreen(vm: SkyViewModel) {
         }
     }
 
-    if (editing) {
-        PositionDialog(position, onDismiss = { editing = false }) {
-            vm.setPosition(it)
-            editing = false
+    if (choosing) {
+        MapPicker(start = s.chosen ?: position, onDismiss = { choosing = false }) {
+            vm.choosePosition(it)
+            choosing = false
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(position: Position?, locate: LocateState, askLocation: () -> Unit, onEdit: () -> Unit) {
+private fun Header(here: ShownPosition, source: PositionSource, locate: LocateState, useDevice: () -> Unit, onChoose: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(stringResource(R.string.title_sky), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextMain)
-            if (position != null) {
-                Text(
-                    positionText(position.latitude, position.longitude),
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 10.dp, bottom = 4.dp),
-                )
-            }
+        Text(stringResource(R.string.title_sky), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextMain)
+        val label = when (here.kind) {
+            PositionKind.Device -> R.string.position_device
+            PositionKind.Chosen -> R.string.position_chosen
+            PositionKind.Default -> R.string.position_default
         }
+        Text(
+            "${stringResource(label)} · ${positionText(here.position.latitude, here.position.longitude)}",
+            color = Muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-            OutlinedButton(onClick = askLocation, enabled = locate != LocateState.Searching) {
+            SourceButton(source == PositionSource.Device, useDevice, enabled = locate != LocateState.Searching) {
                 Text(stringResource(R.string.position_use_mine))
             }
-            OutlinedButton(onClick = onEdit) { Text(stringResource(R.string.position_edit)) }
+            SourceButton(source == PositionSource.Chosen, onChoose) { Text(stringResource(R.string.position_choose)) }
         }
         val message = when (locate) {
             LocateState.Idle -> null
@@ -237,6 +251,16 @@ private fun Header(position: Position?, locate: LocateState, askLocation: () -> 
             LocateState.Unavailable -> R.string.position_unavailable
         }
         message?.let { Note(stringResource(it)) }
+    }
+}
+
+/** The selected source of the position is a filled button, the other an outlined one. */
+@Composable
+private fun SourceButton(selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    if (selected) {
+        FilledTonalButton(onClick = onClick, enabled = enabled, content = content)
+    } else {
+        OutlinedButton(onClick = onClick, enabled = enabled, content = content)
     }
 }
 
@@ -259,42 +283,51 @@ private fun TimeInfo(shown: Long, nowMs: Long, zone: java.time.ZoneId) {
     }
 }
 
+private val PositionSaver = listSaver<Position, Double>(
+    save = { listOf(it.latitude, it.longitude) },
+    restore = { Position(it[0], it[1]) },
+)
+
+/** Full screen over the page: the world map, the pin starting on [start]; saving keeps the pin's position. */
 @Composable
-private fun PositionDialog(current: Position?, onDismiss: () -> Unit, onSave: (Position) -> Unit) {
-    fun fmt(v: Double?) = v?.toString()?.replace('.', ',') ?: ""
-    var lat by rememberSaveable { mutableStateOf(fmt(current?.latitude)) }
-    var lon by rememberSaveable { mutableStateOf(fmt(current?.longitude)) }
-    val parsed = Position.parse(lat)?.let { a -> Position.parse(lon)?.let { b -> Position.of(a, b) } }
-    val showError = lat.isNotBlank() && lon.isNotBlank() && parsed == null
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.position_edit)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.position_hint), color = Muted, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = lat,
-                    onValueChange = { lat = it },
-                    label = { Text(stringResource(R.string.position_latitude)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                )
-                OutlinedTextField(
-                    value = lon,
-                    onValueChange = { lon = it },
-                    label = { Text(stringResource(R.string.position_longitude)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    isError = showError,
-                    supportingText = if (showError) ({ Text(stringResource(R.string.position_invalid)) }) else null,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(stringResource(R.string.position_note), color = Muted, style = MaterialTheme.typography.bodySmall)
+private fun MapPicker(start: Position, onDismiss: () -> Unit, onSave: (Position) -> Unit) {
+    val context = LocalContext.current
+    val data by produceState<WorldMapData?>(null) { value = WorldMapData.load(context) }
+    var pick by rememberSaveable(stateSaver = PositionSaver) { mutableStateOf(start) }
+    // Drawn over the screen in the same window rather than in a Dialog: a dialog window started below the status bar
+    // but kept the screen's height, which put the buttons under the navigation bar.
+    BackHandler(onBack = onDismiss)
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+            Text(
+                stringResource(R.string.map_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = TextMain,
+            )
+            Note(stringResource(R.string.map_hint))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(12.dp)),
+            ) {
+                val d = data
+                if (d == null) {
+                    Note(stringResource(R.string.computing))
+                } else {
+                    WorldMap(d, start, pick, onPick = { pick = it }, modifier = Modifier.fillMaxSize())
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { parsed?.let(onSave) }, enabled = parsed != null) { Text(stringResource(R.string.position_save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.position_cancel)) } },
-    )
+            Text(
+                positionText(pick.latitude, pick.longitude),
+                color = TextMain,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Note(stringResource(R.string.position_note))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.position_cancel)) }
+                Button(onClick = { onSave(pick) }) { Text(stringResource(R.string.position_save)) }
+            }
+        }
+    }
 }
