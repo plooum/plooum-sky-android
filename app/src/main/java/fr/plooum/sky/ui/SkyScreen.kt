@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +78,7 @@ import kotlin.math.roundToLong
 fun SkyScreen(vm: SkyViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val data by vm.skyData.collectAsStateWithLifecycle()
+    val milkyWay by vm.milkyWay.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val tonight by vm.tonight.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
@@ -145,19 +148,23 @@ fun SkyScreen(vm: SkyViewModel) {
                 val d = data
                 if (d != null) {
                     val shown = vm.shownAt(now)
-                    val sky = remember(shown, position, s.constellations, d) {
-                        skyAt(Instant.ofEpochMilli(shown), position.latitude, position.longitude, d, s.constellations)
+                    val sky = remember(shown, position, s.constellations, s.deepSky, d) {
+                        skyAt(Instant.ofEpochMilli(shown), position.latitude, position.longitude, d, s.constellations, s.deepSky)
                     }
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Dome(
                             sky = sky,
                             data = d,
                             constellations = s.constellations,
+                            milkyWay = milkyWay,
                             offset = vm.offset,
                             selection = vm.selection,
                             zone = zone,
                             onOffset = vm::moveTime,
-                            onSelect = vm::select,
+                            onSelect = { hit ->
+                                val deep = hit?.deep
+                                if (deep != null) vm.selectDeep(deep.obj.id) else vm.select(hit?.body)
+                            },
                             onDoubleTap = vm::backToNow,
                         )
                         TimeInfo(shown, now, zone)
@@ -169,10 +176,8 @@ fun SkyScreen(vm: SkyViewModel) {
                             OutlinedButton(onClick = vm::backToNow, modifier = Modifier.align(Alignment.CenterVertically)) {
                                 Text(stringResource(R.string.dome_now))
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = s.constellations, onCheckedChange = { vm.setConstellations(it) })
-                                Text(stringResource(R.string.dome_constellations), color = TextMain)
-                            }
+                            CheckRow(stringResource(R.string.dome_constellations), s.constellations) { vm.setConstellations(it) }
+                            CheckRow(stringResource(R.string.dome_deep_sky), s.deepSky) { vm.setDeepSky(it) }
                         }
                         Text(
                             stringResource(R.string.dome_hint),
@@ -261,6 +266,18 @@ private fun SourceButton(selected: Boolean, onClick: () -> Unit, enabled: Boolea
         FilledTonalButton(onClick = onClick, enabled = enabled, content = content)
     } else {
         OutlinedButton(onClick = onClick, enabled = enabled, content = content)
+    }
+}
+
+/** A check box with its label, the whole row toggling it. */
+@Composable
+private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(end = 8.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+        Text(label, color = TextMain)
     }
 }
 

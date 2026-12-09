@@ -23,10 +23,12 @@
     <string name="dome_description">Carte du ciel au-dessus de vous</string>
     <string name="dome_now">Maintenant</string>
     <string name="dome_constellations">Constellations</string>
+    <string name="dome_deep_sky">Ciel profond</string>
     <string name="dome_hint">Glisser de côté pour changer l\'heure, toucher un astre pour le détail.</string>
     <string name="bubble_close">Fermer</string>
     <string name="bubble_height_direction">Hauteur %1$d° · Direction %2$s</string>
     <string name="bubble_rise_set">Lever %1$s · Coucher %2$s</string>
+    <string name="bubble_deep">%1$s · magnitude %2$s</string>
 
     <!-- Tonight -->
     <string name="tonight_title">Ce soir</string>

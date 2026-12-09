@@ -103,6 +103,8 @@ class Constellations(
 )
 
 class Sky(
+    /** Latitude of the observer, in degrees. */
+    val lat: Double,
     /** Local sidereal time in degrees. */
     val lst: Double,
     val sun: Horizontal,
@@ -114,15 +116,24 @@ class Sky(
     val starAlt: DoubleArray,
     val starAz: DoubleArray,
     val constellations: Constellations?,
+    /** Same order as [SkyData.deepSky], below-horizon ones included; null without the deep sky. */
+    val deep: List<DeepPosition>?,
 ) {
     val sunAlt get() = sun.alt
 }
 
 /**
  * The sky above (lat, lon) in degrees at a date. With [withConstellations], [Sky.constellations] holds the lines
- * (runs of points above the horizon) and the name positions.
+ * (runs of points above the horizon) and the name positions; with [withDeep], [Sky.deep] the deep-sky objects.
  */
-fun skyAt(date: Instant, lat: Double, lon: Double, data: SkyData, withConstellations: Boolean = false): Sky {
+fun skyAt(
+    date: Instant,
+    lat: Double,
+    lon: Double,
+    data: SkyData,
+    withConstellations: Boolean = false,
+    withDeep: Boolean = false,
+): Sky {
     val time = date.toAstroTime()
     val observer = Observer(lat, lon, 0.0)
     val lst = (siderealTime(time) * 15 + lon) * RAD
@@ -179,7 +190,19 @@ fun skyAt(date: Instant, lat: Double, lon: Double, data: SkyData, withConstellat
         constellations = Constellations(lines, data.constellationNames.map { it.name to fromJ2000(it.ra, it.dec) })
     }
 
+    val deep = if (!withDeep) null else data.deepSky.map { o ->
+        val p = fromJ2000(o.ra, o.dec)
+        DeepPosition(
+            obj = o,
+            alt = p.alt,
+            az = p.az,
+            north = fromJ2000(o.ra, minOf(o.dec + 1, 89.99)),
+            east = fromJ2000(o.ra + 1 / maxOf(cos(o.dec * RAD), 0.02), o.dec),
+        )
+    }
+
     return Sky(
+        lat = lat,
         lst = ((lst * DEG) % 360 + 360) % 360,
         sun = body(Body.Sun),
         moon = body(Body.Moon),
@@ -188,6 +211,7 @@ fun skyAt(date: Instant, lat: Double, lon: Double, data: SkyData, withConstellat
         starAlt = starAlt,
         starAz = starAz,
         constellations = constellations,
+        deep = deep,
     )
 }
 

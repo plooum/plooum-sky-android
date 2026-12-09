@@ -1,5 +1,5 @@
 // User settings kept on the phone (DataStore): the website kept them in localStorage
-// (plooum-sky-constellations, plooum-sky-launch-filter, plooum-sky-position). The phone's own position is not kept:
+// (plooum-sky-constellations, plooum-sky-deep, plooum-sky-launch-filter, plooum-sky-position). The phone's own position is not kept:
 // it is asked again at each launch.
 package fr.plooum.sky.data
 
@@ -61,6 +61,8 @@ data class Settings(
     /** Selected by "Utiliser ma position" (the default) or by choosing on the map. */
     val source: PositionSource,
     val constellations: Boolean,
+    /** The Milky Way and the deep-sky objects on the dome. */
+    val deepSky: Boolean,
     val launchFilter: LaunchFilter,
 )
 
@@ -70,6 +72,7 @@ class Prefs(private val context: Context) {
         val LON = doublePreferencesKey("longitude")
         val SOURCE = stringPreferencesKey("position_source")
         val CONSTELLATIONS = booleanPreferencesKey("constellations")
+        val DEEP_SKY = booleanPreferencesKey("deep_sky")
         val FILTER = stringPreferencesKey("launch_filter")
     }
 
@@ -80,6 +83,7 @@ class Prefs(private val context: Context) {
             chosen = if (lat != null && lon != null) Position.of(lat, lon) else null,
             source = if (p[Keys.SOURCE] == "chosen") PositionSource.Chosen else PositionSource.Device,
             constellations = p[Keys.CONSTELLATIONS] ?: true,
+            deepSky = p[Keys.DEEP_SKY] ?: true,
             launchFilter = if (p[Keys.FILTER] == "europe") LaunchFilter.Europe else LaunchFilter.All,
         )
     }
@@ -100,6 +104,10 @@ class Prefs(private val context: Context) {
 
     suspend fun setConstellations(on: Boolean) {
         context.dataStore.edit { it[Keys.CONSTELLATIONS] = on }
+    }
+
+    suspend fun setDeepSky(on: Boolean) {
+        context.dataStore.edit { it[Keys.DEEP_SKY] = on }
     }
 
     suspend fun setLaunchFilter(filter: LaunchFilter) {

@@ -3,6 +3,7 @@
 package fr.plooum.sky
 
 import android.app.Application
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -11,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.plooum.sky.astro.EVENT_WINDOW_MIN
+import fr.plooum.sky.astro.MilkyWayMap
 import fr.plooum.sky.astro.SkyData
 import fr.plooum.sky.astro.SkyEvent
 import fr.plooum.sky.astro.Tonight
@@ -48,8 +50,17 @@ const val HORIZON_DAYS = 400L
 /** The events computed for a position, from 6 h before [computedAt]. */
 private class EventsCache(val position: Position, val computedAt: Long, val events: List<SkyEvent>)
 
-/** The body tapped on the dome, with its rise and set for the local [day] shown (null until computed). */
-data class Selection(val body: Body, val day: String = "", val rise: Instant? = null, val set: Instant? = null)
+/**
+ * What was tapped on the dome: a body (planet, Moon, Sun), with its rise and set for the local [day] shown (null until
+ * computed), or a deep-sky object by its id (no rise nor set).
+ */
+data class Selection(
+    val body: Body? = null,
+    val deepId: String? = null,
+    val day: String = "",
+    val rise: Instant? = null,
+    val set: Instant? = null,
+)
 
 enum class LocateState { Idle, Searching, Denied, NotFound, Unavailable }
 
@@ -61,6 +72,10 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _skyData = MutableStateFlow<SkyData?>(null)
     val skyData: StateFlow<SkyData?> = _skyData.asStateFlow()
+
+    private val _milkyWay = MutableStateFlow<MilkyWayMap?>(null)
+    /** Null until read, or when the map cannot be read (the deep-sky objects show without it). */
+    val milkyWay: StateFlow<MilkyWayMap?> = _milkyWay.asStateFlow()
 
     val launches = Launches.repository(app).cache
 
@@ -108,6 +123,7 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
                 SkyData.parse(app.assets.open(SkyData.ASSET).bufferedReader().use { it.readText() })
             }
         }
+        viewModelScope.launch { _milkyWay.value = withContext(Dispatchers.IO) { readMilkyWay(app) } }
         viewModelScope.launch { Launches.repository(app).load() }
         // Tonight and the events follow the position and the minute.
         viewModelScope.launch {
@@ -175,22 +191,32 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun select(body: Body?) {
-        selection = body?.let { Selection(it) }
+        selection = body?.let { Selection(body = it) }
         refreshSelection()
+    }
+
+    fun selectDeep(id: String) {
+        selection = Selection(deepId = id)
     }
 
     /** Rise and set of the selected body for the local day shown, recomputed when that day changes. */
     private fun refreshSelection() {
         val s = selection ?: return
+        val body = s.body ?: return
         val p = shown.value?.position ?: return
-        val shown = Instant.ofEpochMilli(shownAt())
-        val day = shown.atZone(zone).toLocalDate().toString()
+        val at = Instant.ofEpochMilli(shownAt())
+        val day = at.atZone(zone).toLocalDate().toString()
         if (s.day == day) return
-        val info = bodyInfo(s.body, shown, p.latitude, p.longitude, zone)
-        selection = Selection(s.body, day, info.rise, info.set)
+        val info = bodyInfo(body, at, p.latitude, p.longitude, zone)
+        selection = Selection(body = body, day = day, rise = info.rise, set = info.set)
     }
 
     fun setConstellations(on: Boolean) = viewModelScope.launch { prefs.setConstellations(on) }
+
+    fun setDeepSky(on: Boolean) = viewModelScope.launch {
+        if (!on && selection?.deepId != null) selection = null
+        prefs.setDeepSky(on)
+    }
 
     fun setLaunchFilter(f: LaunchFilter) = viewModelScope.launch { prefs.setLaunchFilter(f) }
 
@@ -234,3 +260,15 @@ class SkyViewModel(app: Application) : AndroidViewModel(app) {
     /** Asks WorkManager for a launch refresh when the data is due. */
     fun refreshLaunchesIfDue() = viewModelScope.launch { Launches.refreshSoon(getApplication()) }
 }
+
+/** The Milky Way map of the assets (gray levels from the red channel), or null when it cannot be read. */
+private fun readMilkyWay(app: Application): MilkyWayMap? = try {
+    val bitmap = app.assets.open(MILKY_WAY_ASSET).use(BitmapFactory::decodeStream)
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    MilkyWayMap(bitmap.width, bitmap.height, ByteArray(pixels.size) { (pixels[it] shr 16).toByte() })
+} catch (e: Exception) {
+    null
+}
+
+private const val MILKY_WAY_ASSET = "sky/milkyway.png"

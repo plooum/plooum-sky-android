@@ -13,7 +13,10 @@ Third-party material
   MIT License, Copyright (c) 2019-2023 Don Cross.
 
 * d3-celestial data, https://github.com/ofrohn/d3-celestial (data/stars.6.json, data/constellations.lines.json,
-  data/constellations.json), converted into app/src/main/assets/sky/sky-data.json by scripts/convert-sky-data.mjs.
+  data/constellations.json, data/messier.json, data/dsos.bright.json, data/dsonames.json), converted into
+  app/src/main/assets/sky/sky-data.json by scripts/convert-sky-data.mjs; the Milky Way map
+  app/src/main/assets/sky/milkyway.png is rasterised from data/mw.json (by scripts/sky-deep-data.py of the
+  Plooum website).
   BSD-3-Clause License, Copyright (c) 2015 Olaf Frohn. Full text in app/src/main/assets/LICENSES.
 
 * World map: world-atlas 2.0.2, https://github.com/topojson/world-atlas (countries-50m.json), made from
