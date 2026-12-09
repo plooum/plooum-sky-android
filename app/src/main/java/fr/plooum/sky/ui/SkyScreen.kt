@@ -79,6 +79,8 @@ fun SkyScreen(vm: SkyViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val data by vm.skyData.collectAsStateWithLifecycle()
     val milkyWay by vm.milkyWay.collectAsStateWithLifecycle()
+    val passes by vm.passes.collectAsStateWithLifecycle()
+    val weather by vm.weather.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val tonight by vm.tonight.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
@@ -140,6 +142,7 @@ fun SkyScreen(vm: SkyViewModel) {
     val sky = if (d == null) null else remember(shown, position, s.constellations, s.deepSky, d) {
         skyAt(Instant.ofEpochMilli(shown), position.latitude, position.longitude, d, s.constellations, s.deepSky)
     }
+    val sats = remember(shown, position, passes) { vm.satLayerAt(shown, position) }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -159,13 +162,19 @@ fun SkyScreen(vm: SkyViewModel) {
                             data = d,
                             constellations = s.constellations,
                             milkyWay = milkyWay,
+                            sats = sats,
                             offset = vm.offset,
                             selection = vm.selection,
                             zone = zone,
                             onOffset = vm::moveTime,
                             onSelect = { hit ->
                                 val deep = hit?.deep
-                                if (deep != null) vm.selectDeep(deep.obj.id) else vm.select(hit?.body)
+                                val sat = hit?.sat
+                                when {
+                                    deep != null -> vm.selectDeep(deep.obj.id)
+                                    sat != null -> vm.selectSatellite(sat.sat.norad)
+                                    else -> vm.select(hit?.body)
+                                }
                             },
                             onDoubleTap = vm::backToNow,
                         )
@@ -193,7 +202,21 @@ fun SkyScreen(vm: SkyViewModel) {
                     }
                 }
             }
-            item(key = "tonight") { TonightPanel(tonight, zone) }
+            item(key = "tonight") { TonightPanel(tonight, tonightPasses(passes, tonight), weather, zone) }
+            item(key = "passes") {
+                PassesSection(
+                    state = passes,
+                    shadow = s.shadowPasses,
+                    day = s.dayPasses,
+                    tonight = tonight,
+                    now = now,
+                    zone = zone,
+                    onShadow = { vm.setShadowPasses(it) },
+                    onDay = { vm.setDayPasses(it) },
+                    weather = weather,
+                    onPass = vm::showPass,
+                )
+            }
             item(key = "events-title") {
                 Section(stringResource(R.string.events_title)) {
                     val list = events
@@ -202,7 +225,7 @@ fun SkyScreen(vm: SkyViewModel) {
                         list.isEmpty() -> Note(stringResource(R.string.events_none))
                         else -> {
                             val nowI = Instant.ofEpochMilli(now)
-                            list.take(vm.shownEvents).forEach { e -> EventRow(e, nowI, zone) { vm.showEvent(e) } }
+                            list.take(vm.shownEvents).forEach { e -> EventRow(e, nowI, zone, weather) { vm.showEvent(e) } }
                             if (list.size > vm.shownEvents) {
                                 TextButton(onClick = vm::moreEvents) { Text(stringResource(R.string.events_more)) }
                             }
@@ -230,6 +253,7 @@ fun SkyScreen(vm: SkyViewModel) {
             lon = position.longitude,
             data = d,
             milkyWay = milkyWay,
+            sats = sats,
             constellations = s.constellations,
             shown = shown,
             now = now,
@@ -293,7 +317,7 @@ private fun SourceButton(selected: Boolean, onClick: () -> Unit, enabled: Boolea
 
 /** A check box with its label, the whole row toggling it. */
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(end = 8.dp),

@@ -65,6 +65,9 @@ import fr.plooum.sky.astro.MILKY_WAY_ALPHA
 import fr.plooum.sky.astro.MILKY_WAY_RGB
 import fr.plooum.sky.astro.MilkyWayMap
 import fr.plooum.sky.astro.PLANETS
+import fr.plooum.sky.astro.SatLayer
+import fr.plooum.sky.astro.SatNow
+import fr.plooum.sky.astro.Unseen
 import fr.plooum.sky.astro.Sky
 import fr.plooum.sky.astro.SkyData
 import fr.plooum.sky.astro.deepVisibility
@@ -134,12 +137,24 @@ fun skyColors(sunAlt: Double): Pair<Color, Color> = skyRgb(sunAlt).let { (z, h) 
 /** How dark the sky is: 0 by day, 1 at night (from 3 to 18 degrees of the Sun under the horizon). */
 fun darkness(sunAlt: Double) = ((-sunAlt - 3) / 15).coerceIn(0.0, 1.0)
 
-/** Something that can be tapped, a body or a deep-sky object: position in view units (pixels in the 360° view). */
-class Hit(val name: String, val at: Offset, val alt: Double, val az: Double, val body: Body? = null, val deep: DeepPosition? = null) {
-    fun matches(s: Selection) = (body != null && body == s.body) || (deep != null && deep.obj.id == s.deepId)
+/**
+ * Something that can be tapped, a body, a deep-sky object or a satellite: position in view units (pixels in the 360°
+ * view).
+ */
+class Hit(
+    val name: String,
+    val at: Offset,
+    val alt: Double,
+    val az: Double,
+    val body: Body? = null,
+    val deep: DeepPosition? = null,
+    val sat: SatNow? = null,
+) {
+    fun matches(s: Selection) = (body != null && body == s.body) || (deep != null && deep.obj.id == s.deepId) ||
+        (sat != null && sat.sat.norad == s.satNorad)
 
     /** Names what was tapped across redraws. */
-    val key: String get() = body?.name ?: deep?.obj?.id ?: name
+    val key: String get() = body?.name ?: deep?.obj?.id ?: sat?.let { "sat-${it.sat.norad}" } ?: name
 }
 
 /** The hit nearest to [p] within [radius], if any. */
@@ -149,8 +164,9 @@ fun nearest(hits: List<Hit>, p: Offset, radius: Float): Hit? = hits
     .minByOrNull { it.second }
     ?.first
 
-fun domeHits(sky: Sky, deep: List<DeepShape>): List<Hit> = buildList {
+fun domeHits(sky: Sky, deep: List<DeepShape>, sats: SatLayer? = null): List<Hit> = buildList {
     for (d in deep) add(Hit(d.pos.obj.title, d.at, d.pos.alt, d.pos.az, deep = d.pos))
+    sats?.sats?.forEach { s -> if (s.alt > 0) add(Hit(s.sat.name, domeXY(s.alt, s.az), s.alt, s.az, sat = s)) }
     for (p in sky.planets) if (p.alt > 0) add(Hit(p.name, domeXY(p.alt, p.az), p.alt, p.az, body = p.body))
     if (sky.moon.alt > 0) add(Hit("Lune", domeXY(sky.moon.alt, sky.moon.az), sky.moon.alt, sky.moon.az, body = Body.Moon))
     if (sky.sun.alt > 0) add(Hit("Soleil", domeXY(sky.sun.alt, sky.sun.az), sky.sun.alt, sky.sun.az, body = Body.Sun))
@@ -257,6 +273,7 @@ fun Dome(
     data: SkyData,
     constellations: Boolean,
     milkyWay: MilkyWayMap?,
+    sats: SatLayer?,
     offset: Int,
     selection: Selection?,
     zone: ZoneId,
@@ -273,7 +290,7 @@ fun Dome(
     val mwImage = remember(milkyWay, sky.lat, (sky.lst * 4).roundToLong(), (vis * 50).roundToInt()) {
         if (milkyWay != null && vis > 0) milkyWayImage(milkyWay, sky.lat, sky.lst, vis) else null
     }
-    val hits = remember(sky, shapes) { domeHits(sky, shapes) }
+    val hits = remember(sky, shapes, sats) { domeHits(sky, shapes, sats) }
     val currentOffset by rememberUpdatedState(offset)
     val currentHits by rememberUpdatedState(hits)
     val description = stringResource(R.string.dome_description)
@@ -309,7 +326,7 @@ fun Dome(
                     )
                 },
         ) {
-            drawSky(sky, data, constellations, shapes, vis.toFloat(), mwImage, measurer)
+            drawSky(sky, data, constellations, shapes, vis.toFloat(), mwImage, sats, measurer)
         }
         if (selection != null) {
             hits.find { it.matches(selection) }?.let { hit ->
@@ -350,7 +367,12 @@ private fun Bubble(hit: Hit, selection: Selection, zone: ZoneId, widthPx: Float,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 val deep = hit.deep
-                if (deep != null) {
+                val sat = hit.sat
+                if (sat != null) {
+                    sat.unseen?.let {
+                        Text(stringResource(unseenText(it)), style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (deep != null) {
                     Text(
                         stringResource(R.string.bubble_deep, deep.obj.kind.label, frNumber(deep.obj.mag)),
                         style = MaterialTheme.typography.bodySmall,
@@ -386,6 +408,7 @@ private fun DrawScope.drawSky(
     deep: List<DeepShape>,
     vis: Float,
     milkyWay: ImageBitmap?,
+    sats: SatLayer?,
     measurer: TextMeasurer,
 ) {
     val s = size.width / SIZE
@@ -448,6 +471,7 @@ private fun DrawScope.drawSky(
             drawCircle(Color(0xFFFFD54F).copy(alpha = 0.3f), 16 * s, o)
             drawCircle(Color(0xFFFFF3B0), 9 * s, o)
         }
+        if (sats != null) drawSatellites(sats, s, ::at, labelStyle, measurer)
     }
     drawCircle(Muted, radius, center, style = Stroke(width = 1.5f * s))
     val cardinal = TextStyle(color = TextMain, fontSize = (13 * s).toSp(), fontWeight = FontWeight.SemiBold)
@@ -493,6 +517,53 @@ private fun DrawScope.drawDeep(deep: List<DeepShape>, s: Float, vis: Float, meas
         if (d.text.isNotEmpty()) {
             val style = TextStyle(color = c(1f), fontSize = (7.5f * s).toSp(), shadow = LABEL_SHADOW)
             label(measurer, d.text, o.x, o.y + (max(d.ry, 3f) + 9) * s, style)
+        }
+    }
+}
+
+/** "Non visible : en plein jour" or "... dans l'ombre de la Terre". */
+internal fun unseenText(u: Unseen) = if (u == Unseen.Day) R.string.sat_unseen_day else R.string.sat_unseen_shadow
+
+/**
+ * Satellites above the horizon (white dot and name; a pale empty circle when they cannot be seen) and the track of
+ * the pass the time falls in (dashed, a dot at its end; fainter for a pass that cannot be seen). [s]: pixels per view
+ * unit (dp on the 360° view), [at] the projection, null for points it does not show.
+ */
+internal fun DrawScope.drawSatellites(
+    sats: SatLayer,
+    s: Float,
+    at: (Double, Double) -> Offset?,
+    labelStyle: TextStyle,
+    measurer: TextMeasurer,
+    dot: Float = 2.8f * s,
+    labelGap: Float = 8 * s,
+    dash: Float = 3 * s,
+    trackAlpha: Float = if (sats.trackHidden) 0.35f else 0.8f,
+    halo: Boolean = true,
+) {
+    val track = sats.track
+    if (track != null && track.size > 1) {
+        val path = Path()
+        var prev: Offset? = null
+        for (p in track) {
+            val o = at(p.alt, p.az)
+            if (o != null) if (prev == null) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+            prev = o
+        }
+        val white = Color.White.copy(alpha = trackAlpha)
+        drawPath(path, white, style = Stroke(width = 1.4f * s, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
+        at(track.last().alt, track.last().az)?.let { drawCircle(white, 2.2f * s, it) }
+    }
+    for (n in sats.sats) {
+        if (n.alt <= 0) continue
+        val o = at(n.alt, n.az) ?: continue
+        if (n.unseen == null) {
+            if (halo) drawCircle(Color.White.copy(alpha = 0.25f), dot * 5 / 2.8f, o)
+            drawCircle(Color.White, dot, o)
+            label(measurer, n.sat.name, o.x, o.y - labelGap, labelStyle)
+        } else {
+            drawCircle(Color.White.copy(alpha = 0.55f), dot, o, style = Stroke(width = s))
+            label(measurer, n.sat.name, o.x, o.y - labelGap, labelStyle.copy(color = labelStyle.color.copy(alpha = 0.55f)))
         }
     }
 }

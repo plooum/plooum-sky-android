@@ -1,5 +1,6 @@
 // User settings kept on the phone (DataStore): the website kept them in localStorage
-// (plooum-sky-constellations, plooum-sky-deep, plooum-sky-launch-filter, plooum-sky-position). The phone's own position is not kept:
+// (plooum-sky-constellations, plooum-sky-deep, plooum-sky-hidden-passes, plooum-sky-day-passes,
+// plooum-sky-launch-filter, plooum-sky-position). The phone's own position is not kept:
 // it is asked again at each launch.
 package fr.plooum.sky.data
 
@@ -63,6 +64,9 @@ data class Settings(
     val constellations: Boolean,
     /** The Milky Way and the deep-sky objects on the dome. */
     val deepSky: Boolean,
+    /** Passes in the Earth's shadow, and in daylight, listed too (they cannot be seen). */
+    val shadowPasses: Boolean,
+    val dayPasses: Boolean,
     val launchFilter: LaunchFilter,
 )
 
@@ -73,6 +77,8 @@ class Prefs(private val context: Context) {
         val SOURCE = stringPreferencesKey("position_source")
         val CONSTELLATIONS = booleanPreferencesKey("constellations")
         val DEEP_SKY = booleanPreferencesKey("deep_sky")
+        val SHADOW_PASSES = booleanPreferencesKey("shadow_passes")
+        val DAY_PASSES = booleanPreferencesKey("day_passes")
         val FILTER = stringPreferencesKey("launch_filter")
     }
 
@@ -84,6 +90,8 @@ class Prefs(private val context: Context) {
             source = if (p[Keys.SOURCE] == "chosen") PositionSource.Chosen else PositionSource.Device,
             constellations = p[Keys.CONSTELLATIONS] ?: true,
             deepSky = p[Keys.DEEP_SKY] ?: true,
+            shadowPasses = p[Keys.SHADOW_PASSES] ?: false,
+            dayPasses = p[Keys.DAY_PASSES] ?: false,
             launchFilter = if (p[Keys.FILTER] == "europe") LaunchFilter.Europe else LaunchFilter.All,
         )
     }
@@ -108,6 +116,14 @@ class Prefs(private val context: Context) {
 
     suspend fun setDeepSky(on: Boolean) {
         context.dataStore.edit { it[Keys.DEEP_SKY] = on }
+    }
+
+    suspend fun setShadowPasses(on: Boolean) {
+        context.dataStore.edit { it[Keys.SHADOW_PASSES] = on }
+    }
+
+    suspend fun setDayPasses(on: Boolean) {
+        context.dataStore.edit { it[Keys.DAY_PASSES] = on }
     }
 
     suspend fun setLaunchFilter(filter: LaunchFilter) {

@@ -4,6 +4,7 @@
 // hour after a success, nor more than once every 10 minutes after a failure (at most 12 requests per hour).
 package fr.plooum.sky.launches
 
+import fr.plooum.sky.data.httpGet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,14 +15,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class LaunchRepository(
     private val file: File,
-    private val get: (String) -> String = ::httpGet,
+    private val get: (String) -> String = { httpGet(it) },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
@@ -92,40 +91,6 @@ class LaunchRepository(
         const val RECENT_LIMIT = 10
         const val MIN_INTERVAL_MS = 3_600_000L - 5 * 60_000L   // hourly, with some slack for WorkManager
         const val RETRY_INTERVAL_MS = 10 * 60_000L
-        private const val TIMEOUT_MS = 20_000
-        private const val MAX_RESPONSE = 2 * 1024 * 1024
-        private const val USER_AGENT = "PlooumSky/1.0 (Android; +https://github.com/plooum/plooum-sky-android)"
         private val JSON = Json { ignoreUnknownKeys = true; explicitNulls = false }
-
-        /** GET with a 20 s timeout and a 2 MB limit; throws on an HTTP error (429 included). */
-        fun httpGet(url: String): String {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            try {
-                conn.connectTimeout = TIMEOUT_MS
-                conn.readTimeout = TIMEOUT_MS
-                conn.setRequestProperty("User-Agent", USER_AGENT)
-                conn.setRequestProperty("Accept", "application/json")
-                val code = conn.responseCode
-                if (code !in 200..299) throw IOException("HTTP $code")
-                conn.inputStream.use { input ->
-                    val bytes = input.readNBytesCompat(MAX_RESPONSE + 1)
-                    if (bytes.size > MAX_RESPONSE) throw IOException("response too large")
-                    return String(bytes, Charsets.UTF_8)
-                }
-            } finally {
-                conn.disconnect()
-            }
-        }
-
-        private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-            val out = java.io.ByteArrayOutputStream()
-            val buf = ByteArray(16 * 1024)
-            while (out.size() < limit) {
-                val n = read(buf, 0, minOf(buf.size, limit - out.size()))
-                if (n < 0) break
-                out.write(buf, 0, n)
-            }
-            return out.toByteArray()
-        }
     }
 }

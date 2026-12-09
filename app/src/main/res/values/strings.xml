@@ -25,6 +25,29 @@
     <string name="dome_constellations">Constellations</string>
     <string name="dome_deep_sky">Ciel profond</string>
     <string name="dome_360">Vue 360°</string>
+    <string name="passes_title">Passages</string>
+    <string name="passes_shadow">Passages dans l\'ombre de la Terre</string>
+    <string name="passes_day">Passages de jour</string>
+    <string name="passes_unavailable">Passages indisponibles.</string>
+    <string name="passes_no_data">Données d\'orbite pas encore disponibles.</string>
+    <string name="passes_stale">Données d\'orbite trop anciennes.</string>
+    <string name="passes_none">Aucun passage visible dans les 7 prochains jours.</string>
+    <string name="pass_tonight">Cette nuit</string>
+    <string name="pass_route">de %1$s à %2$s</string>
+    <string name="sat_unseen_day">Non visible : en plein jour</string>
+    <string name="sat_unseen_shadow">Non visible : dans l\'ombre de la Terre</string>
+    <string name="tonight_passes">Passages</string>
+    <string name="weather_clear">Ciel dégagé</string>
+    <string name="weather_hazy">Ciel voilé</string>
+    <string name="weather_cloudy">Ciel couvert</string>
+    <string name="weather_all_clear">Ciel dégagé toute la nuit</string>
+    <string name="weather_clear_from">Ciel dégagé de %1$d h à %2$d h</string>
+    <string name="weather_all_cloudy">Couvert toute la nuit</string>
+    <string name="weather_all_hazy">Voilé toute la nuit</string>
+    <string name="weather_breaks">Éclaircies de %1$d h à %2$d h</string>
+    <string name="weather_hour">%1$d h</string>
+    <string name="weather_band">Couverture nuageuse du coucher au lever du Soleil</string>
+    <string name="weather_credit">Météo : Open-Meteo</string>
     <string name="view360_description">Vue du ciel à 360°</string>
     <string name="view360_close">Fermer la vue 360°</string>
     <string name="view360_head">Regard vers %1$s (%2$d°) · hauteur %3$d°</string>
@@ -72,5 +95,5 @@
     <string name="launches_fresh">Données : The Space Devs · mises à jour à %1$s</string>
     <string name="launches_stale">Données du %1$s</string>
 
-    <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs, Natural Earth via world-atlas (ISC). Calculs : Astronomy Engine (MIT).</string>
+    <string name="about_licenses">Données : d3-celestial (BSD-3), IMO, The Space Devs, CelesTrak, Open-Meteo (CC BY 4.0), Natural Earth via world-atlas (ISC). Calculs : Astronomy Engine (MIT), satellite.js (MIT).</string>
 </resources>

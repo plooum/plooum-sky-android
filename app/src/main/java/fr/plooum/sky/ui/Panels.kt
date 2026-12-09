@@ -20,13 +20,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.plooum.sky.R
+import fr.plooum.sky.data.WeatherHour
 import fr.plooum.sky.astro.EventType
+import fr.plooum.sky.astro.SatPass
 import fr.plooum.sky.astro.SkyEvent
+import fr.plooum.sky.astro.direction
 import fr.plooum.sky.astro.Tonight
 import fr.plooum.sky.ui.theme.Muted
 import fr.plooum.sky.ui.theme.TextMain
@@ -99,7 +103,7 @@ private fun SubTitle(text: String) {
 }
 
 @Composable
-fun TonightPanel(t: Tonight?, zone: ZoneId) {
+fun TonightPanel(t: Tonight?, passes: List<SatPass>, weather: List<WeatherHour>?, zone: ZoneId) {
     Section(stringResource(R.string.tonight_title)) {
         when {
             t == null -> Note(stringResource(R.string.computing))
@@ -112,6 +116,7 @@ fun TonightPanel(t: Tonight?, zone: ZoneId) {
                     Note(stringResource(R.string.tonight_no_dark_night))
                 }
                 InfoRow(stringResource(R.string.tonight_sunrise), hhmm(t.sunrise, zone))
+                NightWeather(weather, t.sunset, t.sunrise, zone)
                 t.moon?.let { m ->
                     SubTitle(stringResource(R.string.tonight_moon))
                     InfoRow(m.phaseName, stringResource(R.string.tonight_moon_lit, m.illumination))
@@ -134,6 +139,16 @@ fun TonightPanel(t: Tonight?, zone: ZoneId) {
                         )
                     }
                 }
+                if (passes.isNotEmpty()) {
+                    SubTitle(stringResource(R.string.tonight_passes))
+                    for (p in passes) {
+                        PlanetRow(
+                            p.sat.name,
+                            "${hhmm(p.start.date, zone)} → ${hhmm(p.end.date, zone)}",
+                            "max ${p.max.alt.roundToInt()}° ${direction(p.max.az)}",
+                        )
+                    }
+                }
             }
         }
     }
@@ -150,7 +165,7 @@ private fun icon(type: EventType) = when (type) {
 }
 
 @Composable
-fun EventRow(e: SkyEvent, now: Instant, zone: ZoneId, onClick: () -> Unit) {
+fun EventRow(e: SkyEvent, now: Instant, zone: ZoneId, weather: List<WeatherHour>?, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -164,7 +179,8 @@ fun EventRow(e: SkyEvent, now: Instant, zone: ZoneId, onClick: () -> Unit) {
             Text(e.name, color = TextMain, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
             val extra = if (e.type == EventType.MeteorShower && e.moonPercent != null) " · Lune ${e.moonPercent} %" else ""
             Text(
-                "${eventDate(e.date, zone)} · ${relativeTime(e.date.toEpochMilli() - now.toEpochMilli())}$extra",
+                weatherPrefix(weather, e.date) +
+                    AnnotatedString("${eventDate(e.date, zone)} · ${relativeTime(e.date.toEpochMilli() - now.toEpochMilli())}$extra"),
                 color = Muted,
                 style = MaterialTheme.typography.bodySmall,
             )

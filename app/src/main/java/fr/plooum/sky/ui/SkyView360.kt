@@ -91,6 +91,7 @@ import fr.plooum.sky.astro.MILKY_WAY_ALPHA
 import fr.plooum.sky.astro.MILKY_WAY_RGB
 import fr.plooum.sky.astro.MilkyWayMap
 import fr.plooum.sky.astro.PLANETS
+import fr.plooum.sky.astro.SatLayer
 import fr.plooum.sky.astro.Sky
 import fr.plooum.sky.astro.SkyData
 import fr.plooum.sky.astro.deepVisibility
@@ -211,7 +212,7 @@ class Look(yaw: Double, pitch: Double, fov: Double) {
 /** What a frame shows, in pixels: the projection, the deep-sky shapes and what can be tapped. */
 private class Frame(val proj: Projector, val zoom: Float, val vis: Double, val shapes: List<DeepShape>, val hits: List<Hit>)
 
-private fun frameOf(sky: Sky, look: Look, w: Float, h: Float, dp: Float): Frame {
+private fun frameOf(sky: Sky, sats: SatLayer?, look: Look, w: Float, h: Float, dp: Float): Frame {
     val proj = Projector(look.basis(), look.fov, w, h)
     val zoom = sqrt(FOV_START / look.fov).coerceIn(0.8, 2.0).toFloat() * dp
     val vis = if (sky.deep != null) deepVisibility(darkness(sky.sunAlt)) else 0.0
@@ -227,6 +228,10 @@ private fun frameOf(sky: Sky, look: Look, w: Float, h: Float, dp: Float): Frame 
     }
     val hits = buildList {
         for (d in shapes) add(Hit(d.pos.obj.title, d.at, d.pos.alt, d.pos.az, deep = d.pos))
+        sats?.sats?.forEach { s ->
+            val pt = if (s.alt > 0) proj.at(s.alt, s.az) else null
+            if (pt != null && proj.onScreen(pt, 40 * dp)) add(Hit(s.sat.name, pt, s.alt, s.az, sat = s))
+        }
         for (p in sky.planets) {
             val pt = if (p.alt > 0) proj.at(p.alt, p.az) else null
             if (pt != null && proj.onScreen(pt, 40 * dp)) add(Hit(p.name, pt, p.alt, p.az, body = p.body))
@@ -246,6 +251,7 @@ fun SkyView360(
     lon: Double,
     data: SkyData,
     milkyWay: MilkyWayMap?,
+    sats: SatLayer?,
     constellations: Boolean,
     shown: Long,
     now: Long,
@@ -269,6 +275,7 @@ fun SkyView360(
     var message by remember { mutableIntStateOf(0) }       // string resource, 0 for none
     var tip by remember { mutableStateOf<String?>(null) }
     val currentSky by rememberUpdatedState(sky)
+    val currentSats by rememberUpdatedState(sats)
 
     // Stopping the compass keeps looking where the phone was pointing.
     fun stopCompass(note: Int) {
@@ -334,12 +341,12 @@ fun SkyView360(
                     }
                     .pointerInput(Unit) {
                         detectTapGestures { p ->
-                            val hits = frameOf(currentSky, look, size.width.toFloat(), size.height.toFloat(), density).hits
+                            val hits = frameOf(currentSky, currentSats, look, size.width.toFloat(), size.height.toFloat(), density).hits
                             tip = nearest(hits, p, TAP_DP * density)?.key
                         }
                     },
             ) {
-                val frame = frameOf(sky, look, size.width, size.height, density)
+                val frame = frameOf(sky, sats, look, size.width, size.height, density)
                 val mw = milkyWay
                 val sample = if (mw != null && frame.vis > 0) mw.sampler(sky.lat, sky.lst) else null
                 backgroundPixels(bgPixels, bw, bh, step, frame.proj, sky.sunAlt, sample, MILKY_WAY_ALPHA * frame.vis)
@@ -350,9 +357,15 @@ fun SkyView360(
                     filterQuality = FilterQuality.Low,
                 )
                 drawScene(sky, data, frame, constellations, darkness(sky.sunAlt), density, measurer)
+                if (sats != null) {
+                    drawSatellites(
+                        sats, density, frame.proj::at, TextStyle(color = Color.White, fontSize = 12.sp, shadow = LABEL_SHADOW), measurer,
+                        dot = 3 * frame.zoom, labelGap = 9 * frame.zoom, dash = 4 * density, trackAlpha = 0.8f, halo = false,
+                    )
+                }
             }
 
-            tip?.let { key -> Tip(key, sky, look, w, h, density) }
+            tip?.let { key -> Tip(key, sky, sats, look, w, h, density) }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -439,8 +452,8 @@ private fun Head(look: Look, modifier: Modifier) {
 
 /** The name of the body tapped ([key]), above it (below near the top of the screen); none once it leaves the screen. */
 @Composable
-private fun Tip(key: String, sky: Sky, look: Look, widthPx: Float, heightPx: Float, density: Float) {
-    val hit = frameOf(sky, look, widthPx, heightPx, density).hits.find { it.key == key } ?: return
+private fun Tip(key: String, sky: Sky, sats: SatLayer?, look: Look, widthPx: Float, heightPx: Float, density: Float) {
+    val hit = frameOf(sky, sats, look, widthPx, heightPx, density).hits.find { it.key == key } ?: return
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = Color(0xEE0B1124),
@@ -470,6 +483,7 @@ private fun Tip(key: String, sky: Sky, look: Look, widthPx: Float, heightPx: Flo
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            hit.sat?.unseen?.let { Text(stringResource(unseenText(it)), style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
