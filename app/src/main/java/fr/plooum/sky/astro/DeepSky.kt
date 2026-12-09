@@ -91,12 +91,17 @@ class MilkyWayMap(val w: Int, val h: Int, val gray: ByteArray) {
      * Brightness towards a horizontal unit vector (x east, y north, z up) for an observer at latitude [lat] and local
      * sidereal time [lst] (degrees). Precession is ignored: well under a pixel of the map.
      */
-    fun towards(x: Double, y: Double, z: Double, lat: Double, lst: Double): Double {
-        val sl = sin(lat * RAD)
-        val cl = cos(lat * RAD)
-        val dec = asin((z * sl + y * cl).coerceIn(-1.0, 1.0)) * DEG
-        val ha = atan2(-x, cl * z - sl * y) * DEG
-        return at(((lst - ha) % 360 + 360) % 360, dec)
+    fun towards(x: Double, y: Double, z: Double, lat: Double, lst: Double): Double = sampler(lat, lst).at(x, y, z)
+
+    /** [towards] for many directions from the same place and time. */
+    fun sampler(lat: Double, lst: Double): Sampler = Sampler(this, sin(lat * RAD), cos(lat * RAD), lst)
+
+    class Sampler internal constructor(private val map: MilkyWayMap, private val sl: Double, private val cl: Double, private val lst: Double) {
+        fun at(x: Double, y: Double, z: Double): Double {
+            val dec = asin((z * sl + y * cl).coerceIn(-1.0, 1.0)) * DEG
+            val ha = atan2(-x, cl * z - sl * y) * DEG
+            return map.at(((lst - ha) % 360 + 360) % 360, dec)
+        }
     }
 }
 

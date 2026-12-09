@@ -111,30 +111,43 @@ private val SKY_COLORS = listOf(
     SkyKey(-24.0, intArrayOf(3, 5, 13), intArrayOf(11, 16, 48)),
 )
 
-private fun rgb(c: IntArray) = Color(c[0], c[1], c[2])
-private fun mix(p: IntArray, q: IntArray, t: Double) = IntArray(3) { k -> (p[k] + (q[k] - p[k]) * t).roundToInt() }
+internal fun rgb(c: IntArray) = Color(c[0], c[1], c[2])
+internal fun mix(p: IntArray, q: IntArray, t: Double) = IntArray(3) { k -> (p[k] + (q[k] - p[k]) * t).roundToInt() }
 
-/** (zenith, horizon) colours for an altitude of the Sun. */
-fun skyColors(sunAlt: Double): Pair<Color, Color> {
+/** (zenith, horizon) colours as [r, g, b] for an altitude of the Sun. */
+fun skyRgb(sunAlt: Double): Pair<IntArray, IntArray> {
     val first = SKY_COLORS.first()
     val last = SKY_COLORS.last()
-    if (sunAlt >= first.alt) return rgb(first.zenith) to rgb(first.horizon)
-    if (sunAlt <= last.alt) return rgb(last.zenith) to rgb(last.horizon)
+    if (sunAlt >= first.alt) return first.zenith to first.horizon
+    if (sunAlt <= last.alt) return last.zenith to last.horizon
     var i = 0
     while (sunAlt < SKY_COLORS[i + 1].alt) i++
     val a = SKY_COLORS[i]
     val b = SKY_COLORS[i + 1]
     val t = (a.alt - sunAlt) / (a.alt - b.alt)
-    return rgb(mix(a.zenith, b.zenith, t)) to rgb(mix(a.horizon, b.horizon, t))
+    return mix(a.zenith, b.zenith, t) to mix(a.horizon, b.horizon, t)
 }
+
+/** (zenith, horizon) colours for an altitude of the Sun. */
+fun skyColors(sunAlt: Double): Pair<Color, Color> = skyRgb(sunAlt).let { (z, h) -> rgb(z) to rgb(h) }
 
 /** How dark the sky is: 0 by day, 1 at night (from 3 to 18 degrees of the Sun under the horizon). */
 fun darkness(sunAlt: Double) = ((-sunAlt - 3) / 15).coerceIn(0.0, 1.0)
 
-/** Something that can be tapped, a body or a deep-sky object: position in view units. */
+/** Something that can be tapped, a body or a deep-sky object: position in view units (pixels in the 360° view). */
 class Hit(val name: String, val at: Offset, val alt: Double, val az: Double, val body: Body? = null, val deep: DeepPosition? = null) {
     fun matches(s: Selection) = (body != null && body == s.body) || (deep != null && deep.obj.id == s.deepId)
+
+    /** Names what was tapped across redraws. */
+    val key: String get() = body?.name ?: deep?.obj?.id ?: name
 }
+
+/** The hit nearest to [p] within [radius], if any. */
+fun nearest(hits: List<Hit>, p: Offset, radius: Float): Hit? = hits
+    .map { it to hypot(it.at.x - p.x, it.at.y - p.y) }
+    .filter { it.second <= radius }
+    .minByOrNull { it.second }
+    ?.first
 
 fun domeHits(sky: Sky, deep: List<DeepShape>): List<Hit> = buildList {
     for (d in deep) add(Hit(d.pos.obj.title, d.at, d.pos.alt, d.pos.az, deep = d.pos))
@@ -158,18 +171,25 @@ fun domeLabel(p: DeepPosition): String {
     return if (o.name.isNotEmpty() && (o.mag <= 3.4 || o.kind == DeepKind.Galaxy || o.id in DOME_NAMED)) o.name else ""
 }
 
-/** The deep-sky objects above the horizon, shaped on the dome (sizes and orientations follow the projection). */
-fun deepShapes(deep: List<DeepPosition>, label: (DeepPosition) -> String = ::domeLabel): List<DeepShape> = deep
+/**
+ * The deep-sky objects above the horizon, shaped by a projection (the dome's by default, null for points it does not
+ * show): sizes and orientations follow it.
+ */
+fun deepShapes(
+    deep: List<DeepPosition>,
+    project: (Double, Double) -> Offset? = ::domeXY,
+    label: (DeepPosition) -> String = ::domeLabel,
+): List<DeepShape> = deep
     .filter { it.alt > 0 }
-    .map { o ->
-        val p = domeXY(o.alt, o.az)
-        val n = domeXY(o.north.alt, o.north.az)
-        val e = domeXY(o.east.alt, o.east.az)
-        // View units per degree towards the celestial north and east, and the direction of the major axis.
-        val nx = n.x - p.x
-        val ny = n.y - p.y
-        val ex = e.x - p.x
-        val ey = e.y - p.y
+    .mapNotNull { o ->
+        val p = project(o.alt, o.az) ?: return@mapNotNull null
+        val n = project(o.north.alt, o.north.az)
+        val e = project(o.east.alt, o.east.az)
+        // Units per degree towards the celestial north and east, and the direction of the major axis.
+        val nx = if (n != null) n.x - p.x else 0f
+        val ny = if (n != null) n.y - p.y else -1f
+        val ex = if (e != null) e.x - p.x else -1f
+        val ey = if (e != null) e.y - p.y else 0f
         val scale = (hypot(nx, ny) + hypot(ex, ey)) / 2
         val pa = (o.obj.pa * RAD).toFloat()
         val ax = cos(pa) * nx + sin(pa) * ex
@@ -210,10 +230,11 @@ private val MW_VECTORS: FloatArray by lazy {
 fun milkyWayPixels(map: MilkyWayMap, lat: Double, lst: Double, vis: Double): IntArray {
     val out = IntArray(MW_PX * MW_PX)
     val v = MW_VECTORS
+    val sampler = map.sampler(lat, lst)
     for (i in out.indices) {
         val k = i * 3
         if (v[k].isNaN()) continue
-        val b = map.towards(v[k].toDouble(), v[k + 1].toDouble(), v[k + 2].toDouble(), lat, lst)
+        val b = sampler.at(v[k].toDouble(), v[k + 1].toDouble(), v[k + 2].toDouble())
         if (b <= 0) continue
         val a = (255 * b * MILKY_WAY_ALPHA * vis).roundToInt().coerceIn(0, 255)
         out[i] = (a shl 24) or MILKY_WAY_RGB
@@ -283,12 +304,7 @@ fun Dome(
                         onDoubleTap = { onDoubleTap() },
                         onTap = { pos ->
                             val s = size.width / SIZE
-                            val p = Offset(pos.x / s, pos.y / s)
-                            val best = currentHits
-                                .map { it to hypot(it.at.x - p.x, it.at.y - p.y) }
-                                .filter { it.second <= HIT_RADIUS }
-                                .minByOrNull { it.second }
-                            onSelect(best?.first)
+                            onSelect(nearest(currentHits, Offset(pos.x / s, pos.y / s), HIT_RADIUS))
                         },
                     )
                 },
@@ -353,12 +369,12 @@ private fun Bubble(hit: Hit, selection: Selection, zone: ZoneId, widthPx: Float,
     }
 }
 
-private fun blend(day: IntArray, night: IntArray, t: Double) = rgb(mix(day, night, t))
+internal fun blend(day: IntArray, night: IntArray, t: Double) = rgb(mix(day, night, t))
 
-private val LABEL_SHADOW = Shadow(Color(0x99000000), Offset(0f, 0f), 4f)
+internal val LABEL_SHADOW = Shadow(Color(0x99000000), Offset(0f, 0f), 4f)
 
 /** Draws [text] centred on x with its baseline at y (SVG text-anchor: middle). */
-private fun DrawScope.label(measurer: TextMeasurer, text: String, x: Float, y: Float, style: TextStyle) {
+internal fun DrawScope.label(measurer: TextMeasurer, text: String, x: Float, y: Float, style: TextStyle) {
     val layout = measurer.measure(text, style)
     drawText(layout, topLeft = Offset(x - layout.size.width / 2f, y - layout.firstBaseline))
 }
@@ -422,7 +438,9 @@ private fun DrawScope.drawSky(
         }
         if (sky.moon.alt > 0) {
             val o = at(sky.moon.alt, sky.moon.az)
-            drawMoon(o, s, sky.moonPhase, at(sky.sun.alt, sky.sun.az), dark)
+            val sun = at(sky.sun.alt, sky.sun.az)
+            val angle = Math.toDegrees(atan2((sun.y - o.y).toDouble(), (sun.x - o.x).toDouble())).toFloat()
+            drawMoon(o, 9 * s, 5 * s, 0.6f * s, sky.moonPhase, angle, dark)
             label(measurer, "Lune", o.x, o.y + 20 * s, labelStyle)
         }
         if (sky.sun.alt > 0) {
@@ -480,17 +498,18 @@ private fun DrawScope.drawDeep(deep: List<DeepShape>, s: Float, vis: Float, meas
 }
 
 /** "3,4" */
-private fun frNumber(v: Double) = v.toString().removeSuffix(".0").replace('.', ',')
+internal fun frNumber(v: Double) = v.toString().removeSuffix(".0").replace('.', ',')
 
-/** The Moon with its phase, the lit side facing the Sun as seen on the dome. */
-private fun DrawScope.drawMoon(o: Offset, s: Float, phase: Double, sun: Offset, dark: Double) {
-    val r = 9 * s
-    val angle = Math.toDegrees(atan2((sun.y - o.y).toDouble(), (sun.x - o.x).toDouble())).toFloat()
+/**
+ * The Moon of radius [r] with its phase, a glow [halo] wider; the lit side towards [angle] (degrees, clockwise from
+ * the right of the screen): where the Sun is.
+ */
+internal fun DrawScope.drawMoon(o: Offset, r: Float, halo: Float, line: Float, phase: Double, angle: Float, dark: Double) {
     val k = (abs(cos(phase * RAD)) * r).toFloat()
     val crescent = cos(phase * RAD) > 0
-    drawCircle(Color.White.copy(alpha = (0.12 * dark + 0.05).toFloat()), r + 5 * s, o)
+    drawCircle(Color.White.copy(alpha = (0.12 * dark + 0.05).toFloat()), r + halo, o)
     drawCircle(Color(0xFF2B3040), r, o)
-    drawCircle(Color(0xFF8A90A0), r, o, style = Stroke(width = 0.6f * s))
+    drawCircle(Color(0xFF8A90A0), r, o, style = Stroke(width = line))
     // Right half of the disc, then back along half an ellipse: on the right (crescent) or the left (gibbous).
     val lit = Path().apply {
         moveTo(0f, -r)

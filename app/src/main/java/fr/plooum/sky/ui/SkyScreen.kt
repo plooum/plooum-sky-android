@@ -120,6 +120,7 @@ fun SkyScreen(vm: SkyViewModel) {
         locateDevice()
     }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var immersive by rememberSaveable { mutableStateOf(false) }
 
     // At launch, with the phone's position selected, it is asked for (Paris or the chosen position show meanwhile).
     val source = settings?.source
@@ -133,6 +134,12 @@ fun SkyScreen(vm: SkyViewModel) {
     val s = settings ?: return     // DataStore not read yet: a blank frame
     val here = shownPosition ?: return
     val position = here.position
+    // The sky shown, on the dome and in the 360° view.
+    val d = data
+    val shown = vm.shownAt(now)
+    val sky = if (d == null) null else remember(shown, position, s.constellations, s.deepSky, d) {
+        skyAt(Instant.ofEpochMilli(shown), position.latitude, position.longitude, d, s.constellations, s.deepSky)
+    }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -145,12 +152,7 @@ fun SkyScreen(vm: SkyViewModel) {
                 Header(here, s.source, locate, useDevice, onChoose = { choosing = true })
             }
             item(key = "dome") {
-                val d = data
-                if (d != null) {
-                    val shown = vm.shownAt(now)
-                    val sky = remember(shown, position, s.constellations, s.deepSky, d) {
-                        skyAt(Instant.ofEpochMilli(shown), position.latitude, position.longitude, d, s.constellations, s.deepSky)
-                    }
+                if (d != null && sky != null) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Dome(
                             sky = sky,
@@ -175,6 +177,9 @@ fun SkyScreen(vm: SkyViewModel) {
                         ) {
                             OutlinedButton(onClick = vm::backToNow, modifier = Modifier.align(Alignment.CenterVertically)) {
                                 Text(stringResource(R.string.dome_now))
+                            }
+                            OutlinedButton(onClick = { immersive = true }, modifier = Modifier.align(Alignment.CenterVertically)) {
+                                Text(stringResource(R.string.dome_360))
                             }
                             CheckRow(stringResource(R.string.dome_constellations), s.constellations) { vm.setConstellations(it) }
                             CheckRow(stringResource(R.string.dome_deep_sky), s.deepSky) { vm.setDeepSky(it) }
@@ -217,6 +222,23 @@ fun SkyScreen(vm: SkyViewModel) {
                 )
             }
         }
+    }
+
+    if (immersive && d != null && sky != null) {
+        SkyView360(
+            sky = sky,
+            lon = position.longitude,
+            data = d,
+            milkyWay = milkyWay,
+            constellations = s.constellations,
+            shown = shown,
+            now = now,
+            zone = zone,
+            offset = vm.offset,
+            onOffset = vm::moveTime,
+            onNow = vm::backToNow,
+            onClose = { immersive = false },
+        )
     }
 
     if (choosing) {
@@ -282,7 +304,7 @@ private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Uni
 }
 
 @Composable
-private fun TimeInfo(shown: Long, nowMs: Long, zone: java.time.ZoneId) {
+internal fun TimeInfo(shown: Long, nowMs: Long, zone: java.time.ZoneId, modifier: Modifier = Modifier.padding(top = 10.dp)) {
     // nowMs is the screen clock the dome is drawn from (ticked each minute), not the wall clock: compared
     // with the wall clock, "now" on the dome would read as "-0 h 01" for the second half of each minute.
     val diff = ((shown - nowMs) / 60_000.0).roundToLong()
@@ -290,7 +312,7 @@ private fun TimeInfo(shown: Long, nowMs: Long, zone: java.time.ZoneId) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Bottom,
-        modifier = Modifier.padding(top = 10.dp),
+        modifier = modifier,
     ) {
         Text(hhmm(shownI, zone), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = TextMain)
         if (kotlin.math.abs(diff) >= 1) Text(offsetText(diff), color = Accent, modifier = Modifier.padding(bottom = 3.dp))

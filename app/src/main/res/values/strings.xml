@@ -24,6 +24,15 @@
     <string name="dome_now">Maintenant</string>
     <string name="dome_constellations">Constellations</string>
     <string name="dome_deep_sky">Ciel profond</string>
+    <string name="dome_360">Vue 360°</string>
+    <string name="view360_description">Vue du ciel à 360°</string>
+    <string name="view360_close">Fermer la vue 360°</string>
+    <string name="view360_head">Regard vers %1$s (%2$d°) · hauteur %3$d°</string>
+    <string name="view360_time">Heure affichée</string>
+    <string name="view360_compass">Boussole</string>
+    <string name="view360_hold">Tenez le téléphone devant vous, face au ciel.</string>
+    <string name="view360_no_sensor">Les capteurs d\'orientation ne répondent pas.</string>
+    <string name="view360_relative">Pas de boussole : le nord est approximatif.</string>
     <string name="dome_hint">Glisser de côté pour changer l\'heure, toucher un astre pour le détail.</string>
     <string name="bubble_close">Fermer</string>
     <string name="bubble_height_direction">Hauteur %1$d° · Direction %2$s</string>
